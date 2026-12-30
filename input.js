@@ -3,7 +3,7 @@ const layout = [
   ['KeyJ','KeyU','ShiftRight','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyK','KeyI','KeyO','KeyL'],
   ['KeyG','KeyT','ShiftLeft','Tab','KeyW','KeyS','KeyA','KeyD','KeyF','KeyR','KeyQ','KeyE']
 ];
-const bindings = new Map([['Space',[0,128]],['NumpadEnter',[0,4096]]]);
+const bindings = new Map([['KeyZ',[0,128]],['KeyX',[0,16384]],['KeyC',[0,32768]],['Space',[0,128]],['NumpadEnter',[0,4096]]]);
 layout.forEach((row,n)=>row.forEach((key,i)=>bindings.set(key,[n,32768>>i])));
 const standard = [0,2,8,9,12,13,14,15,1,3,4,5];
 
@@ -56,13 +56,13 @@ export function localInput(onGesture) {
   function clear() {
     keys.clear(); pointers.clear(); pending.fill(0); light();
   }
-  function read() {
+  function read(singleDevice=false) {
     pads.fill(0);
     let connected=3;
     for (const code of keys) {const [n,b]=bindings.get(code); pads[n]|=b;}
     for (const finger of pointers.values()) pads[0]|=finger.bit;
     pads[0]|=pending[0]; pads[1]|=pending[1]; pending.fill(0);
-    let n = +slot.value;
+    let n = singleDevice ? 0 : +slot.value;
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad?.connected || n>=5) continue;
       connected |= 1<<n;

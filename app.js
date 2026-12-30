@@ -1,20 +1,21 @@
-import {createGame,videoOutput,Speakers} from './engine.js?v=2';
-import {localInput} from './input.js';
+import {createGame,videoOutput,Speakers} from './engine.js?v=3';
+import {createOnline} from './online.js?v=3';
+import {localInput} from './input.js?v=3';
 import './space.js';
 
 const $ = selector=>document.querySelector(selector);
 const canvas = $('#game'), dialog = $('dialog'), sound = $('#sound');
 const draw = videoOutput(canvas), speakers = new Speakers();
 const input = localInput(gesture);
-let game, last=0, elapsed=0, paused=false, wakeTimer;
+let game,net, last=0, elapsed=0, paused=false, wakeTimer;
 const fullscreen = ()=>document.body.classList.contains('max');
-const blocked = ()=>paused || dialog.open || document.hidden;
+const blocked = ()=>paused || dialog.open || net?.opened || document.hidden;
 const abilities = ['', 'Рывок', 'Прыжок', 'Бросок бомбы', 'Сдвиг блока', 'Ряд бомб'];
 const back = $('#back');
 let lastControls = '';
 
 function updateControls() {
-  const mode = game.mode, mount = game.mount, inPause = game.playPaused;
+  const mode = game.mode, mount = net?.active ? game.mountFor(net.slot) : game.mount, inPause = game.playPaused;
   const key = mode | mount<<8 | Number(inPause)<<12 | Number(paused)<<13;
   if (key === lastControls) return;
   lastControls = key;
@@ -29,7 +30,7 @@ function updateControls() {
   $('#mount-note').hidden = !mount || paused;
   $('#mount-note').textContent = mount ? 'Кенгуру · ' + abilities[mount] : '';
   $('#skill').textContent = abilities[mount];
-  $('#ability').title = mount ? abilities[mount] + ' (U)' : 'Подберите яйцо, чтобы сесть на кенгуру';
+  $('#ability').title = mount ? abilities[mount] + ' (X)' : 'Подберите яйцо, чтобы сесть на кенгуру';
 }
 
 function leave() {
@@ -37,6 +38,7 @@ function leave() {
   pause(false);
 }
 function goBack() {
+  if(net?.active)return net.toggle();
   if (!game || dialog.open || back.disabled) return;
   if (paused) return pause(false);
   if (game.mode===8) return pause(true);
@@ -61,7 +63,7 @@ function pause(state) {
   }
 }
 function gesture(){
-  if (!game || dialog.open) return false;
+  if (!game || dialog.open || net?.opened) return false;
   if (paused) { pause(false); return false; }
   speakers.unlock(); return true;
 }
@@ -76,6 +78,7 @@ function toggleSound() {
   audioIndicator();
 }
 function controls() {
+  if(net?.active)return net.toggle();
   if (dialog.open) return dialog.close();
   input.clear();speakers.clear();last=elapsed=0;
   dialog.showModal();
@@ -106,7 +109,8 @@ document.addEventListener('pointermove',showBar);
 $('#zoom').onclick=zoom;
 $('#help').onclick=controls;
 $('#sound').onclick=toggleSound;
-$('#pause').onclick=()=>pause(!paused);
+const togglePause=()=>net?.active ? net.toggle() : pause(!paused);
+$('#pause').onclick=togglePause;
 $('#resume').onclick=()=>pause(false);
 back.onclick=goBack;
 $('#leave').onclick=leave;
@@ -145,13 +149,13 @@ for(const button of document.querySelectorAll('header button,footer button')) {
   button.addEventListener('pointerdown',e=>e.preventDefault());
 }
 window.addEventListener('keydown',e=>{
-  if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (net?.opened || dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code==='Escape' && fullscreen()) { if(!document.fullscreenElement) zoomState(false);return; }
-  const fn = {KeyP:()=>pause(!paused),KeyM:toggleSound,Slash:controls,F11:zoom,Backspace:goBack}[e.code];
+  const fn = {KeyP:togglePause,KeyM:toggleSound,Slash:controls,F11:zoom,Backspace:goBack}[e.code];
   if(fn){e.preventDefault();if(!e.repeat)fn();return;}
   if (!game) return;
   if(paused) {
-    if(['Space','Enter','NumpadEnter'].includes(e.code)) {
+    if(['KeyZ','Space','Enter','NumpadEnter'].includes(e.code)) {
       e.preventDefault(); if (!e.repeat) pause(false);
     }
     return;
@@ -164,29 +168,32 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>input.keyboard(e,false));
 function loseFocus(){
   input.clear();speakers.clear();last=elapsed=0;
-  if(game && game.mode>1 && !dialog.open) pause(true);
+  if(net?.active){ net.release(); return; }
+  if(game && game.mode>1 && !dialog.open && !net?.opened) pause(true);
 }
 window.addEventListener('blur',loseFocus);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();});
 function frame(now) {
-  if (!blocked()) {
+  if(net?.active){last=elapsed=0;net.poll(now);}
+  else if (!blocked()) {
     elapsed += last?Math.min(100,now-last):game.period;
     last=now;
     let changed=false;
     while(elapsed>=game.period) {
-      game.advance(input.read);
+      game.advance(()=>input.read());
       speakers.write(game.audio(),game.rate);
       elapsed-=game.period;
       changed=true;
     }
-    if(changed) {
-      draw(game.video());
-      updateControls();
-      canvas.classList.toggle('menu',game.mode<=4 || [6,10,11].includes(game.mode));
-      if(sound.classList.contains('audible') !== speakers.live) audioIndicator();
-    }
+    if(changed) paint();
   } else last=0;
   requestAnimationFrame(frame);
+}
+function paint(){
+  draw(game.video());
+  updateControls();
+  canvas.classList.toggle('menu',game.mode<=4 || [6,10,11].includes(game.mode));
+  if(sound.classList.contains('audible') !== speakers.live) audioIndicator();
 }
 function fail(error) {
   console.error(error);
@@ -195,12 +202,24 @@ function fail(error) {
   $('#message').innerHTML='Игра не загрузилась. <a href="./">Повторить</a>';
 }
 async function boot(){
-  game = await createGame('./bomberman.wasm?v=2');
+  game = await createGame('./bomberman.wasm?v=3');
   // Open the live title menu. The original intro remains available on reset.
   game.advance(()=>({pads:[4096,0,0,0,0],connected:3}));
   game.advance(()=>({pads:[0,0,0,0,0],connected:3}));
   draw(game.video());
   updateControls();
+  net=createOnline({
+    game,input,speakers,paint,
+    begin(){
+      pause(false);
+      $('#help').disabled=true;
+    },
+    end(){
+      $('#help').disabled=false;
+      game.mainMenu();
+      pause(false);
+    }
+  });
   $('#pause').disabled=false;
   $('#message').hidden=true;
   requestAnimationFrame(frame);

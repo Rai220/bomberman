@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080e21">
-  <meta name="description" content="Super Bomberman 3 в браузере. Классическая 2D-игра, кампания и локальные сражения. Клавиатура, геймпад или сенсорное управление.">
+  <meta name="description" content="Super Bomberman 3 в браузере. Классическая 2D-игра, совместная кампания и сражения по сети. Клавиатура, геймпад или сенсорное управление.">
   <title>Super Bomberman 3</title>
   <link rel="icon" href="./icon.png">
-  <link rel="stylesheet" href="./game.css?v=2">
-  <link rel="preload" href="./bomberman.wasm?v=2" as="fetch" crossorigin>
+  <link rel="stylesheet" href="./game.css?v=3">
+  <link rel="stylesheet" href="./rooms.css?v=3">
+  <link rel="preload" href="./bomberman.wasm?v=3" as="fetch" crossorigin>
 </head>
 <body>
   <canvas id="space" aria-hidden="true"></canvas>
@@ -18,6 +19,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Назад
       </button>
       <h1><span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>Super Bomberman <em>3</em></h1>
+      <button id="online" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></svg><span>По сети</span>
+      </button>
       <div class="toolbar">
         <button id="pause" aria-label="Пауза" title="Пауза (P)" disabled>
           <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
@@ -35,6 +39,7 @@
     </header>
     <section id="screen">
       <canvas id="game" width="256" height="224" aria-label="Экран игры" tabindex="0"></canvas>
+      <div id="net-tip" role="status" hidden></div>
       <div id="message" role="status"><span>Загрузка…</span></div>
       <div id="paused" hidden>
         <button id="resume"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg>Продолжить</button>
@@ -43,9 +48,9 @@
     </section>
     <footer>
       <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> Движение</span>
-      <button id="bomb"><kbd>Пробел</kbd> Бомба</button>
-      <button id="ability"><kbd>U</kbd><span>Кенгуру<small id="skill"></small></span></button>
-      <button id="cancel"><kbd>J</kbd> <span>Назад</span></button>
+      <button id="bomb"><kbd>Z</kbd> Бомба</button>
+      <button id="ability"><kbd>X</kbd><span>Кенгуру<small id="skill"></small></span></button>
+      <button id="cancel"><kbd>C</kbd> <span>Назад</span></button>
       <button id="start"><kbd>Enter</kbd> <span>Старт</span></button>
     </footer>
     <section id="touch" aria-label="Сенсорный геймпад">
@@ -71,24 +76,69 @@
       <thead><tr><th>Действие</th><th>Игрок 1</th><th>Игрок 2</th></tr></thead>
       <tbody>
         <tr><td>Движение</td><td>Стрелки</td><td>WASD</td></tr>
-        <tr><td>Бомба, выбор · A</td><td>Пробел / K</td><td>F</td></tr>
-        <tr><td>Назад, подрыв · B</td><td>J</td><td>G</td></tr>
+        <tr><td>Бомба, выбор · A</td><td>Z / Пробел / K</td><td>F</td></tr>
+        <tr><td>Назад, подрыв · B</td><td>C / J</td><td>G</td></tr>
         <tr><td>Стоп бомбы · X</td><td>I</td><td>R</td></tr>
-        <tr><td>Кенгуру · Y</td><td>U</td><td>T</td></tr>
+        <tr><td>Кенгуру · Y</td><td>X / U</td><td>T</td></tr>
         <tr><td>Старт, пауза</td><td>Enter</td><td>Tab</td></tr>
         <tr><td>Выбор</td><td>Правый Shift</td><td>Левый Shift</td></tr>
         <tr><td>L / R</td><td>O / L</td><td>Q / E</td></tr>
       </tbody>
     </table>
-    <p><strong>Кенгуру</strong> появляется из яйца. Нажмите зелёную кнопку Y, на клавиатуре — U или T у второго игрока. Подсказка покажет способность кенгуру первого игрока.</p>
-    <p>Кнопка <strong>← Назад</strong> или Backspace возвращает на шаг в меню. Во время игры она открывает паузу с выбором выхода. Кнопка B (J) в бою подрывает бомбу с пультом.</p>
+    <p><strong>Кенгуру</strong> появляется из яйца. Нажмите зелёную кнопку Y, на клавиатуре — X или T у второго игрока. Синий перебрасывает соседнюю бомбу по направлению взгляда. Жёлтый толкает разрушаемый блок, если за ним есть место. Зелёный делает рывок, розовый прыгает, коричневый ставит ряд бомб.</p>
+    <p>Кнопка <strong>← Назад</strong> или Backspace возвращает на шаг в меню. Во время игры она открывает паузу с выбором выхода. Кнопка B (C) в бою подрывает бомбу с пультом.</p>
     <label for="slot">Первый геймпад
       <select id="slot"><option value="0">Игрок 1</option><option value="1">Игрок 2</option><option value="2">Игрок 3</option></select>
     </label>
-    <p>В Battle Game можно играть впятером на одном устройстве. Для игры против компьютера выберите COM вместо MAN.</p>
+    <p>В Battle Game можно играть впятером на одном устройстве или по сети. В сетевой игре на каждом устройстве действуют кнопки первого игрока. Для игры против компьютера выберите COM вместо MAN.</p>
     <div class="actions"><button id="reset">Запустить с заставки</button><a href="./credits.txt" target="_blank" rel="noopener">Об игре</a></div>
   </dialog>
+  <dialog id="net" aria-labelledby="net-title">
+    <div class="net-heading">
+      <h2 id="net-title">Игра по сети</h2>
+      <button id="net-close" aria-label="Закрыть">×</button>
+    </div>
+    <section id="net-entry">
+      <p>Играйте вдвоём в кампанию или соберите до пяти игроков для битвы.</p>
+      <label for="net-name">Ваше имя</label>
+      <input id="net-name" maxlength="20" autocomplete="nickname" placeholder="Игрок" enterkeyhint="next">
+      <button class="primary" id="net-create">Создать комнату</button>
+      <div class="separator">или войти по коду</div>
+      <div class="net-row">
+        <input id="net-code" aria-label="Код комнаты" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+        <button class="secondary" id="net-join">Войти</button>
+      </div>
+    </section>
+    <section id="net-room" hidden>
+      <div id="invite" class="net-row">
+        <div><small>Код комнаты</small><strong id="room-code"></strong></div>
+        <button class="secondary" id="net-copy">Скопировать ссылку</button>
+      </div>
+      <div id="net-settings">
+        <label>Режим<select id="net-mode"><option value="battle">Битва</option><option value="coop">Кампания вдвоём</option></select></label>
+        <div id="battle-settings">
+          <label>Арена<select id="net-arena"></select></label>
+          <label>Боты<select id="net-bots"></select></label>
+          <label>До побед<select id="net-wins"></select></label>
+          <label>Минут<select id="net-minutes"></select></label>
+        </div>
+      </div>
+      <p id="net-summary" hidden></p>
+      <ol id="room-players"></ol>
+      <div id="pick">
+        <div class="net-row"><strong>Ваш герой</strong><small id="hero-name"></small></div>
+        <div id="heroes"></div>
+      </div>
+      <p id="net-info"></p>
+      <button class="primary" id="net-start">Начать игру</button>
+      <button class="primary" id="net-ready">Готов</button>
+      <button class="primary" id="net-resume">Продолжить</button>
+      <button class="secondary" id="net-lobby">Вернуться в комнату</button>
+      <button class="link" id="net-leave">Выйти из комнаты</button>
+    </section>
+    <div id="net-alert" role="status" hidden></div>
+  </dialog>
   <noscript>Для игры включите JavaScript и WebAssembly.</noscript>
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

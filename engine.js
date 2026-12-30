@@ -12,6 +12,14 @@ export async function createGame(url) {
     get mode() { return wasm.mode(); },
     get menuRow() { return wasm.menu_row(); },
     get mount() { return wasm.mount(); },
+    mountFor(player) { return wasm.mount_for(player); },
+    get matchOver() { return !!wasm.match_over(); },
+    onlineStart({config,players}) {
+      const selection=players.reduce((v,p)=>v | (p.character << (3*p.slot)),0);
+      wasm.start_online(Number(config.mode==='coop'),players.length,config.bots,
+                        config.arena,config.wins,config.minutes,selection);
+      tick=0;
+    },
     get playPaused() { return !!wasm.play_paused(); },
     get results() { return !!wasm.battle_results(); },
     mainMenu() { wasm.main_menu(); },
