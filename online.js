@@ -3,7 +3,7 @@
 const $ = id=>document.getElementById(id);
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 const endpoint=local?'ws://127.0.0.1:8791/ws':'wss://bomberman-rooms.containerapps.ru/ws';
-const version='b3-1';
+const version='b3-2';
 const arenaNames=['Blockbuster','Merry-Go-Round','Splish-Splash','Peekaboo','Slip N’ Slide',
   'Move N’ Groove','Sandman','Spitfire','Seesaw','Swamp Boogie','Секретная 1','Секретная 2'];
 const names=['Bomberman','Bomber Kid','Metal Bomber','Pretty Bomber','Bomber Uhoo','Bomber Chun','Bomber Cossack','Mexican Bomber'];

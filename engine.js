@@ -5,7 +5,8 @@ export async function createGame(url) {
   if (!response.ok) throw new Error('WASM HTTP ' + response.status);
   const {instance} = await WebAssembly.instantiate(await response.arrayBuffer(), {});
   const wasm = instance.exports;
-  wasm.reset();
+  const localSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+  wasm.reset(localSeed());
   let tick = 0;
   return {
     period: 1000 / wasm.fps(), rate: wasm.sample_rate(),
@@ -14,17 +15,17 @@ export async function createGame(url) {
     get mount() { return wasm.mount(); },
     mountFor(player) { return wasm.mount_for(player); },
     get matchOver() { return !!wasm.match_over(); },
-    onlineStart({config,players}) {
+    onlineStart({config,players,seed}) {
       const selection=players.reduce((v,p)=>v | (p.character << (3*p.slot)),0);
       wasm.start_online(Number(config.mode==='coop'),players.length,config.bots,
-                        config.arena,config.wins,config.minutes,selection);
+                        config.arena,config.wins,config.minutes,selection,seed);
       tick=0;
     },
     get playPaused() { return !!wasm.play_paused(); },
     get results() { return !!wasm.battle_results(); },
     mainMenu() { wasm.main_menu(); },
     get tick() { return tick; },
-    reset() { wasm.reset(); tick = 0; },
+    reset() { wasm.reset(localSeed()); tick = 0; },
     advance(input) {
       const {pads, connected} = input(tick);
       wasm.step(pads[0], pads[1], pads[2], pads[3], pads[4], connected);
