@@ -11,6 +11,10 @@ export async function createGame(url) {
     period: 1000 / wasm.fps(), rate: wasm.sample_rate(),
     get mode() { return wasm.mode(); },
     get menuRow() { return wasm.menu_row(); },
+    get mount() { return wasm.mount(); },
+    get playPaused() { return !!wasm.play_paused(); },
+    get results() { return !!wasm.battle_results(); },
+    mainMenu() { wasm.main_menu(); },
     get tick() { return tick; },
     reset() { wasm.reset(); tick = 0; },
     advance(input) {

@@ -1,4 +1,4 @@
-import {createGame,videoOutput,Speakers} from './engine.js';
+import {createGame,videoOutput,Speakers} from './engine.js?v=2';
 import {localInput} from './input.js';
 import './space.js';
 
@@ -9,24 +9,62 @@ const input = localInput(gesture);
 let game, last=0, elapsed=0, paused=false, wakeTimer;
 const fullscreen = ()=>document.body.classList.contains('max');
 const blocked = ()=>paused || dialog.open || document.hidden;
+const abilities = ['', 'Рывок', 'Прыжок', 'Бросок бомбы', 'Сдвиг блока', 'Ряд бомб'];
+const back = $('#back');
+let lastControls = '';
+
+function updateControls() {
+  const mode = game.mode, mount = game.mount, inPause = game.playPaused;
+  const key = mode | mount<<8 | Number(inPause)<<12 | Number(paused)<<13;
+  if (key === lastControls) return;
+  lastControls = key;
+  back.disabled = mode === 1 && !paused;
+  const play = mode === 8;
+  const action = play && !inPause ? 'Подрыв' : 'Назад';
+  $('#cancel span').textContent = $('[data-bit="32768"] small').textContent = action;
+  $('#start span').textContent = !play ? 'Старт' : inPause ? 'Дальше' : 'Пауза';
+  $('#leave').hidden = !play;
+  $('#ability').classList.toggle('ready',!!mount);
+  $('[data-bit="16384"]').classList.toggle('ready',!!mount);
+  $('#mount-note').hidden = !mount || paused;
+  $('#mount-note').textContent = mount ? 'Кенгуру · ' + abilities[mount] : '';
+  $('#skill').textContent = abilities[mount];
+  $('#ability').title = mount ? abilities[mount] + ' (U)' : 'Подберите яйцо, чтобы сесть на кенгуру';
+}
+
+function leave() {
+  game.mainMenu();
+  pause(false);
+}
+function goBack() {
+  if (!game || dialog.open || back.disabled) return;
+  if (paused) return pause(false);
+  if (game.mode===8) return pause(true);
+  if (game.mode===6 || game.results) return leave();
+  if (gesture()) input.pulse(game.mode===0 ? 4096 : 32768);
+}
 
 function pause(state) {
   if (!game) return;
   paused=state;
-  $('#resume').hidden = !state;
+  $('#paused').hidden = !state;
+  updateControls();
   $('#pause').classList.toggle('active',state);
   $('#pause').title=state?'Продолжить (P)':'Пауза (P)';
   $('#pause').setAttribute('aria-label',$('#pause').title);
   $('#pause path').setAttribute('d',state?'M7 5v14l11-7Z':'M8 5v14M16 5v14');
   input.clear(); speakers.clear(); last=elapsed=0;
-  if (!state) { speakers.unlock(); canvas.focus({preventScroll:true}); }
+  if (!state) {
+    if (game.playPaused) input.pulse(4096);
+    speakers.unlock();
+    canvas.focus({preventScroll:true});
+  }
 }
 function gesture(){
   if (!game || dialog.open) return false;
   if (paused) { pause(false); return false; }
   speakers.unlock(); return true;
 }
-function start() { if (gesture()) input.pulse(4096); }
 function audioIndicator(){
   sound.classList.toggle('audible',speakers.live);
   const label = speakers.live?'Выключить звук':'Включить звук';
@@ -70,7 +108,11 @@ $('#help').onclick=controls;
 $('#sound').onclick=toggleSound;
 $('#pause').onclick=()=>pause(!paused);
 $('#resume').onclick=()=>pause(false);
-$('#start').onclick=start;
+back.onclick=goBack;
+$('#leave').onclick=leave;
+for (const [id,bit] of [['start',4096],['bomb',128],['cancel',32768],['ability',16384]]) {
+  $('#'+id).onclick=()=>{ if (gesture()) input.pulse(bit); };
+}
 $('#reset').onclick=()=>{
   if (!game) return;
   game.reset(); dialog.close(); pause(false);
@@ -105,7 +147,7 @@ for(const button of document.querySelectorAll('header button,footer button')) {
 window.addEventListener('keydown',e=>{
   if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code==='Escape' && fullscreen()) { if(!document.fullscreenElement) zoomState(false);return; }
-  const fn = {KeyP:()=>pause(!paused),KeyM:toggleSound,Slash:controls,F11:zoom}[e.code];
+  const fn = {KeyP:()=>pause(!paused),KeyM:toggleSound,Slash:controls,F11:zoom,Backspace:goBack}[e.code];
   if(fn){e.preventDefault();if(!e.repeat)fn();return;}
   if (!game) return;
   if(paused) {
@@ -139,6 +181,7 @@ function frame(now) {
     }
     if(changed) {
       draw(game.video());
+      updateControls();
       canvas.classList.toggle('menu',game.mode<=4 || [6,10,11].includes(game.mode));
       if(sound.classList.contains('audible') !== speakers.live) audioIndicator();
     }
@@ -152,11 +195,12 @@ function fail(error) {
   $('#message').innerHTML='Игра не загрузилась. <a href="./">Повторить</a>';
 }
 async function boot(){
-  game = await createGame('./bomberman.wasm');
+  game = await createGame('./bomberman.wasm?v=2');
   // Open the live title menu. The original intro remains available on reset.
   game.advance(()=>({pads:[4096,0,0,0,0],connected:3}));
   game.advance(()=>({pads:[0,0,0,0,0],connected:3}));
   draw(game.video());
+  updateControls();
   $('#pause').disabled=false;
   $('#message').hidden=true;
   requestAnimationFrame(frame);

@@ -7,13 +7,16 @@
   <meta name="description" content="Super Bomberman 3 в браузере. Классическая 2D-игра, кампания и локальные сражения. Клавиатура, геймпад или сенсорное управление.">
   <title>Super Bomberman 3</title>
   <link rel="icon" href="./icon.png">
-  <link rel="stylesheet" href="./game.css">
-  <link rel="preload" href="./bomberman.wasm" as="fetch" crossorigin>
+  <link rel="stylesheet" href="./game.css?v=2">
+  <link rel="preload" href="./bomberman.wasm?v=2" as="fetch" crossorigin>
 </head>
 <body>
   <canvas id="space" aria-hidden="true"></canvas>
   <main id="console" aria-label="Super Bomberman 3">
     <header>
+      <button id="back" title="Назад (Backspace)" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Назад
+      </button>
       <h1><span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>Super Bomberman <em>3</em></h1>
       <div class="toolbar">
         <button id="pause" aria-label="Пауза" title="Пауза (P)" disabled>
@@ -33,13 +36,17 @@
     <section id="screen">
       <canvas id="game" width="256" height="224" aria-label="Экран игры" tabindex="0"></canvas>
       <div id="message" role="status"><span>Загрузка…</span></div>
-      <button id="resume" hidden><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg>Продолжить</button>
+      <div id="paused" hidden>
+        <button id="resume"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg>Продолжить</button>
+        <button id="leave" hidden>В главное меню</button>
+      </div>
     </section>
     <footer>
       <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> Движение</span>
-      <span><kbd>Пробел</kbd> Бомба</span>
-      <span><kbd>J</kbd> Назад</span>
-      <button id="start"><kbd>Enter</kbd> Старт</button>
+      <button id="bomb"><kbd>Пробел</kbd> Бомба</button>
+      <button id="ability"><kbd>U</kbd><span>Кенгуру<small id="skill"></small></span></button>
+      <button id="cancel"><kbd>J</kbd> <span>Назад</span></button>
+      <button id="start"><kbd>Enter</kbd> <span>Старт</span></button>
     </footer>
     <section id="touch" aria-label="Сенсорный геймпад">
       <div id="dpad" role="group" aria-label="Движение">
@@ -50,10 +57,13 @@
       </div>
       <div class="system"><button data-bit="8192">Select</button><button data-bit="4096">Start</button></div>
       <div class="faces">
-        <button data-bit="64">X</button><button data-bit="16384">Y</button>
-        <button data-bit="128">A</button><button data-bit="32768">B</button>
+        <button data-bit="16384">Y<small>Кенгуру</small></button>
+        <button data-bit="64">X<small>Стоп</small></button>
+        <button data-bit="32768">B<small>Назад</small></button>
+        <button data-bit="128">A<small>Бомба</small></button>
       </div>
     </section>
+    <output id="mount-note" hidden></output>
   </main>
   <dialog aria-labelledby="controls-title">
     <form method="dialog"><h2 id="controls-title">Управление</h2><button aria-label="Закрыть">×</button></form>
@@ -64,13 +74,14 @@
         <tr><td>Бомба, выбор · A</td><td>Пробел / K</td><td>F</td></tr>
         <tr><td>Назад, подрыв · B</td><td>J</td><td>G</td></tr>
         <tr><td>Стоп бомбы · X</td><td>I</td><td>R</td></tr>
-        <tr><td>Способность Луи · Y</td><td>U</td><td>T</td></tr>
+        <tr><td>Кенгуру · Y</td><td>U</td><td>T</td></tr>
         <tr><td>Старт, пауза</td><td>Enter</td><td>Tab</td></tr>
         <tr><td>Выбор</td><td>Правый Shift</td><td>Левый Shift</td></tr>
         <tr><td>L / R</td><td>O / L</td><td>Q / E</td></tr>
       </tbody>
     </table>
-    <p>В одиночной кампании взорвите цели и найдите открывшийся выход. Для возврата в меню нажмите Enter, затем J.</p>
+    <p><strong>Кенгуру</strong> появляется из яйца. Нажмите зелёную кнопку Y, на клавиатуре — U или T у второго игрока. Подсказка покажет способность кенгуру первого игрока.</p>
+    <p>Кнопка <strong>← Назад</strong> или Backspace возвращает на шаг в меню. Во время игры она открывает паузу с выбором выхода. Кнопка B (J) в бою подрывает бомбу с пультом.</p>
     <label for="slot">Первый геймпад
       <select id="slot"><option value="0">Игрок 1</option><option value="1">Игрок 2</option><option value="2">Игрок 3</option></select>
     </label>
@@ -78,6 +89,6 @@
     <div class="actions"><button id="reset">Запустить с заставки</button><a href="./credits.txt" target="_blank" rel="noopener">Об игре</a></div>
   </dialog>
   <noscript>Для игры включите JavaScript и WebAssembly.</noscript>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </body>
 </html>
