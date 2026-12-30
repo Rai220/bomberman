@@ -1,6 +1,6 @@
-import {createGame,videoOutput,Speakers} from './engine.js?v=4';
-import {createOnline} from './online.js?v=4';
-import {localInput} from './input.js?v=4';
+import {createGame,videoOutput,Speakers} from './engine.js?v=5';
+import {createOnline} from './online.js?v=5';
+import {localInput} from './input.js?v=5';
 import './space.js';
 
 const $ = selector=>document.querySelector(selector);
@@ -202,7 +202,7 @@ function fail(error) {
   $('#message').innerHTML='Игра не загрузилась. <a href="./">Повторить</a>';
 }
 async function boot(){
-  game = await createGame('./bomberman.wasm?v=4');
+  game = await createGame('./bomberman.wasm?v=5');
   // Open the live title menu. The original intro remains available on reset.
   game.advance(()=>({pads:[4096,0,0,0,0],connected:3}));
   game.advance(()=>({pads:[0,0,0,0,0],connected:3}));
