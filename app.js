@@ -202,7 +202,7 @@ function fail(error) {
   $('#message').innerHTML='Игра не загрузилась. <a href="./">Повторить</a>';
 }
 async function boot(){
-  game = await createGame('./bomberman.wasm?v=5');
+  game = await createGame('./bomberman.wasm?v=6');
   // Open the live title menu. The original intro remains available on reset.
   game.advance(()=>({pads:[4096,0,0,0,0],connected:3}));
   game.advance(()=>({pads:[0,0,0,0,0],connected:3}));
